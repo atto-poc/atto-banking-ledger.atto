@@ -1,0 +1,52 @@
+name: Pinned Java guest qualification
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPILER_SHA: 473606254a04518d94efcd1714814ce359619743
+      GUEST_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          path: guest
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Fetch public pinned compiler without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init compiler
+          GIT_TERMINAL_PROMPT=0 git -C compiler fetch --depth=1 https://github.com/atto-lang/atto-source.java.git "$COMPILER_SHA"
+          git -C compiler checkout --detach FETCH_HEAD
+          test "$(git -C compiler rev-parse HEAD)" = "$COMPILER_SHA"
+          test "$(git -C guest rev-parse HEAD)" = "$GUEST_SHA"
+          git -C compiler rev-parse 'HEAD^{tree}'
+          git -C guest rev-parse 'HEAD^{tree}'
+          java -version
+          mvn -version
+      - name: Compile pinned Java backend
+        working-directory: compiler
+        run: mvn -B -q -DskipTests compile dependency:build-classpath -Dmdep.outputFile=target/atto-classpath
+      - name: Check and execute real Atto guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          compiler_dir="$PWD/compiler"
+          cd guest
+          cp="$compiler_dir/target/classes:$(cat "$compiler_dir/target/atto-classpath")"
+          timeout 180 java --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow -cp "$cp" dev.oreslang.launcher.OresMain --check
+          timeout 180 java --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow -cp "$cp" dev.oreslang.launcher.OresMain > "$RUNNER_TEMP/guest.stdout"
+          cat "$RUNNER_TEMP/guest.stdout"
+          printf '%s\n' 'PASS banking-ledger' > "$RUNNER_TEMP/expected.stdout"
+          diff -u "$RUNNER_TEMP/expected.stdout" "$RUNNER_TEMP/guest.stdout"
+          sha256sum "$RUNNER_TEMP/guest.stdout"
+          test -z "$(git status --porcelain --untracked-files=no)"

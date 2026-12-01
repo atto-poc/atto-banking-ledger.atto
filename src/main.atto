@@ -65,7 +65,55 @@ fnc check(bool condition, String scenario): void {
   fi
 }
 
+fnc transfer_history(int firstFrom, int firstTo, int firstAmount, int secondFrom, int secondTo, int secondAmount): void {
+  let mut Ledger ledger = new Ledger();
+  let mut Array<int> expected = [100, 20, 0];
+  let int committed = 0;
+  let int firstStatus = -1;
+  if firstFrom != firstTo && firstAmount > 0 && expected.get(firstFrom) >= firstAmount; do
+    firstStatus = 1;
+    expected.set(firstFrom, expected.get(firstFrom) - firstAmount);
+    expected.set(firstTo, expected.get(firstTo) + firstAmount);
+    committed = committed + 1;
+  fi
+  check(ledger.transfer(1, firstFrom, firstTo, firstAmount) == firstStatus, "first status");
+  let int secondStatus = -1;
+  if secondFrom != secondTo && secondAmount > 0 && expected.get(secondFrom) >= secondAmount; do
+    secondStatus = 1;
+    expected.set(secondFrom, expected.get(secondFrom) - secondAmount);
+    expected.set(secondTo, expected.get(secondTo) + secondAmount);
+    committed = committed + 1;
+  fi
+  check(ledger.transfer(2, secondFrom, secondTo, secondAmount) == secondStatus, "second status");
+  if firstStatus == 1; do
+    check(ledger.transfer(1, firstFrom, firstTo, firstAmount) == 0, "exact retry");
+    check(ledger.transfer(1, firstFrom, firstTo, firstAmount + 1) == -1, "conflicting retry");
+  fi
+  if secondStatus == 1; do
+    check(ledger.transfer(2, secondFrom, secondTo, secondAmount) == 0, "second exact retry");
+  fi
+  check(ledger.transfer(3, -1, 0, 1) == -1, "negative account");
+  check(ledger.transfer(3, 0, 3, 1) == -1, "unknown account");
+  check(ledger.balance(0) == expected.get(0) && ledger.balance(1) == expected.get(1) && ledger.balance(2) == expected.get(2), "reference balances");
+  check(ledger.balance(0) + ledger.balance(1) + ledger.balance(2) == 120, "conservation");
+  check(ledger.records() == committed, "journal length");
+}
+
+fnc exhaustive_transfer_histories(): void {
+  let Array<int> amounts = [0, 1, 20, 101];
+  let int i = 0;
+  while i < 36; do
+    let int j = 0;
+    while j < 36; do
+      transfer_history(i / 12, (i / 4) % 3, amounts.get(i % 4), j / 12, (j / 4) % 3, amounts.get(j % 4));
+      j = j + 1;
+    done
+    i = i + 1;
+  done
+}
+
 pub fnc main(): void {
   exercise();
+  exhaustive_transfer_histories();
   stdio.stdout.println("PASS banking-ledger");
 }

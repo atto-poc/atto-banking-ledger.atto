@@ -76,3 +76,26 @@ Use typed operations, explicit state ownership, bounded queues and replaceable I
 
 Layout: `src/` domain/adapters, `tests/` fixtures, `formal/` models, `bench/` workloads, `docs/` evidence. See [spec](https://github.com/atto-lang/atto-spec) and [POC conformance](https://github.com/atto-poc/atto-poc-conformance).
 <!-- /atto-poc-roadmap-v1 -->
+
+<!-- atto-poc-implementation-v2 -->
+## Detailed implementation design (proposed)
+
+**Components:** Account registry, double-entry journal, transfer coordinator, audit projection. Explicit ownership, typed interfaces and bounded queues.
+
+### Algorithm and implementation order
+Preserve existing fixture; use integer minor units, stable transaction IDs and atomic balanced journal entries; derive balances from replay, reject overflow and policy violations.
+
+### Executable acceptance workload
+Run synthetic transfers and retries, inject failure before commit, replay ledger and compare balances to oracle.
+
+### Formal obligations
+Debit/credit sum zero, no duplicate committed transfer, failure atomicity and balance constraints. Document bounds, assumptions and counterexamples.
+
+### Benchmark
+Transfers/sec, commit latency and replay cost. Pin source/compiler SHAs, workload and executed runner; measure allocations and peak memory.
+
+### Delivery gates
+1. Deterministic Atto fixture and negative tests.
+2. Actual guest integration and bounded-resource/failure tests.
+3. Formal checks and applicable backend parity; report unsupported and NOT_EXECUTED explicitly. AOT and zero-guest-GC require measured evidence.
+<!-- /atto-poc-implementation-v2 -->

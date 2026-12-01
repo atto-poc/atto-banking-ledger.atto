@@ -101,14 +101,30 @@ fnc transfer_history(int firstFrom, int firstTo, int firstAmount, int secondFrom
 
 fnc exhaustive_transfer_histories(): void {
   let Array<int> amounts = [0, 1, 20, 101];
-  let int i = 0;
-  while i < 36; do
-    let int j = 0;
-    while j < 36; do
-      transfer_history(i / 12, (i / 4) % 3, amounts.get(i % 4), j / 12, (j / 4) % 3, amounts.get(j % 4));
-      j = j + 1;
+  let int firstFrom = 0;
+  while firstFrom < 3; do
+    let int firstTo = 0;
+    while firstTo < 3; do
+      let int firstIndex = 0;
+      while firstIndex < 4; do
+        let int secondFrom = 0;
+        while secondFrom < 3; do
+          let int secondTo = 0;
+          while secondTo < 3; do
+            let int secondIndex = 0;
+            while secondIndex < 4; do
+              transfer_history(firstFrom, firstTo, amounts.get(firstIndex), secondFrom, secondTo, amounts.get(secondIndex));
+              secondIndex = secondIndex + 1;
+            done
+            secondTo = secondTo + 1;
+          done
+          secondFrom = secondFrom + 1;
+        done
+        firstIndex = firstIndex + 1;
+      done
+      firstTo = firstTo + 1;
     done
-    i = i + 1;
+    firstFrom = firstFrom + 1;
   done
 }
 

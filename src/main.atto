@@ -1,0 +1,71 @@
+define class Ledger as
+  let mut Array<int> balances = [100, 20, 0];
+  let mut Array<int> transferIds = new Array<int>();
+  let mut Array<int> debitAccounts = new Array<int>();
+  let mut Array<int> creditAccounts = new Array<int>();
+  let mut Array<int> amounts = new Array<int>();
+
+  // Status 1 commits, 0 is an exact retry, and -1 rejects the request.
+  pub transfer(mut self Ledger)(int id, int fromAccount, int toAccount, int amount): int {
+    if id <= 0 || amount <= 0 || fromAccount == toAccount; do
+      return -1;
+    fi
+    if fromAccount < 0 || toAccount < 0 || fromAccount >= self.balances.size || toAccount >= self.balances.size; do
+      return -1;
+    fi
+    let int slot = 0;
+    while slot < self.transferIds.size; do
+      if self.transferIds.get(slot) == id; do
+        if self.debitAccounts.get(slot) == fromAccount && self.creditAccounts.get(slot) == toAccount && self.amounts.get(slot) == amount; do
+          return 0;
+        fi
+        return -1;
+      fi
+      slot = slot + 1;
+    done
+    val debit = self.balances.get(fromAccount);
+    if debit < amount; do
+      return -1;
+    fi
+    val credit = self.balances.get(toAccount) + amount;
+    self.balances.set(fromAccount, debit - amount);
+    self.balances.set(toAccount, credit);
+    self.transferIds.add(id);
+    self.debitAccounts.add(fromAccount);
+    self.creditAccounts.add(toAccount);
+    self.amounts.add(amount);
+    return 1;
+  }
+
+  pub fnc balance(int account): int {
+    return self.balances.get(account);
+  }
+
+  pub fnc records(): int {
+    return self.transferIds.size;
+  }
+end
+
+fnc exercise(): void {
+  let mut Ledger ledger = new Ledger();
+  check(ledger.transfer(1, 0, 1, 35) == 1, "first transfer");
+  check(ledger.transfer(1, 0, 1, 35) == 0, "exact retry");
+  check(ledger.transfer(1, 0, 1, 34) == -1, "conflicting id reuse");
+  check(ledger.transfer(2, 1, 2, 56) == -1, "insufficient balance");
+  check(ledger.transfer(2, 1, 2, 40) == 1, "retry formerly rejected id");
+  check(ledger.transfer(3, 2, 2, 1) == -1, "reject self transfer");
+  check(ledger.balance(0) == 65 && ledger.balance(1) == 15 && ledger.balance(2) == 40, "paired debit and credit");
+  check(ledger.balance(0) + ledger.balance(1) + ledger.balance(2) == 120, "conserve synthetic funds");
+  check(ledger.records() == 2, "append only committed transfers");
+}
+
+fnc check(bool condition, String scenario): void {
+  if !condition; do
+    rt fail(scenario);
+  fi
+}
+
+pub fnc main(): void {
+  exercise();
+  stdio.stdout.println("PASS banking-ledger");
+}

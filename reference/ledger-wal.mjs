@@ -12,8 +12,15 @@ export function recoverLedger(bytes){
   const r=recover(bytes);
   if(r.seq>MAX_RECORDS||r.map.size!==r.seq*4)throw Error("ledger schema");
   const balances=[100,20,0],records=new Map();
+  const lines=bytes.slice(0,r.valid).split("\n");lines.pop();
+  if(lines.length!==r.seq)throw Error("ledger frame count");
   for(let seq=1;seq<=r.seq;seq++){
-    const request=keys(seq).map(k=>r.map.get(k));
+    // Generic WAL validates checksums, encoding and sequence. Ledger additionally
+    // requires each frame to introduce exactly one immutable transaction.
+    const [,operations]=JSON.parse(lines[seq-1].slice(9));
+    const expected=keys(seq),fields=new Map(operations);
+    if(fields.size!==4||!expected.every(k=>fields.has(k)))throw Error("ledger frame schema");
+    const request=expected.map(k=>fields.get(k));
     if(!validRequest(request)||records.has(request[0])||balances[request[1]]<request[3])throw Error("invalid ledger history");
     const [id,from,to,amount]=request;
     balances[from]-=amount;balances[to]+=amount;records.set(id,request);

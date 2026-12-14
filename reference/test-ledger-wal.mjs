@@ -34,3 +34,17 @@ const bad=[a.frame.slice(0,-1),a.frame+"00000000 {}\n",encode([1,[["x",1]]]),a.f
 let rejected=0;for(const bytes of bad){try{prepareTransfer(bytes,[3,0,2,1])}catch{rejected++}}
 check(rejected===bad.length,"invalid storage or torn tail");
 console.log("PASS ledger/WAL replay",JSON.stringify({histories,cuts,rejected}));
+
+const base=prepareTransfer("",[1,0,1,20]).frame;
+const second=prepareTransfer(base,[2,0,2,10]).frame;
+const tx=JSON.parse(second.slice(9));
+const rewritten=encode([2,[...tx[1],["t1_amount",1]]]);
+const lateFill=encode([1,[["t1_id",1],["t1_from",0],["t1_to",1]]])+encode([2,[...tx[1],["t1_amount",20]]]);
+const wrongOrder=encode([1,tx[1]])+encode([2,JSON.parse(base.slice(9))[1]]);
+let historyRejected=0;
+for(const bytes of [base+rewritten,lateFill,wrongOrder]){
+  let failed=false;try{recoverLedger(bytes)}catch{failed=true}
+  check(failed,"reject checksum-valid historical mutation");historyRejected++;
+}
+check(recoverLedger(base+second).balances[0]===70,"valid immutable history");
+console.log("PASS immutable ledger frames",historyRejected);

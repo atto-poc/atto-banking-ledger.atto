@@ -13,7 +13,10 @@ export class FileLedger {
       const buf=Buffer.alloc(st.size);let pos=0;
       while(pos<buf.length){const n=readSync(fd,buf,pos,buf.length-pos,pos);if(n<=0)throw Error("short read");pos+=n;}
       const bytes=buf.toString("latin1"),r=recoverLedger(bytes);
-      if(r.valid!==bytes.length){ftruncateSync(fd,r.valid);fsyncSync(fd);}
+      if(r.valid!==bytes.length)ftruncateSync(fd,r.valid);
+      // A complete surviving frame can still be only in the OS page cache.
+      // Establish a fresh durability barrier before acknowledging retries.
+      fsyncSync(fd);
       this.#fd=fd;this.#bytes=bytes.slice(0,r.valid);
     }catch(e){closeSync(fd);throw e}
   }

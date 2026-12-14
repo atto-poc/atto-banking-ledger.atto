@@ -2,6 +2,12 @@
 // frame before acknowledgement. No real storage or native actor guarantee.
 import {encode,recover} from "./vendor/wal.mjs";
 const MAX_RECORDS=128,MAX_LOG=MAX_RECORDS*4097;
+function snapshotRequest(r){
+  if(!Array.isArray(r)||Object.getPrototypeOf(r)!==Array.prototype||r.length!==4)return null;
+  const copy=[];
+  for(let i=0;i<4;i++){const d=Object.getOwnPropertyDescriptor(r,String(i));if(!d||!Object.hasOwn(d,"value"))return null;copy.push(d.value)}
+  return copy;
+}
 function validRequest(r){
   return Array.isArray(r)&&r.length===4&&[0,1,2,3].every(i=>Object.hasOwn(r,i)&&Number.isSafeInteger(r[i]))&&
     r[0]>0&&r[1]>=0&&r[1]<3&&r[2]>=0&&r[2]<3&&r[1]!==r[2]&&r[3]>0&&r[3]<=120;
@@ -30,6 +36,7 @@ export function recoverLedger(bytes){
 export function prepareTransfer(bytes,request){
   const r=recoverLedger(bytes);
   if(r.valid!==bytes.length)throw Error("truncate torn tail before append");
+  request=snapshotRequest(request);
   if(!validRequest(request))return {status:-1,frame:null};
   const [id,from,,amount]=request,old=r.records.get(id);
   if(old)return {status:old.every((v,i)=>v===request[i])?0:-1,frame:null};

@@ -23,6 +23,8 @@ try{
     cases++;
   }
   writeFileSync(path,a+"00000000 {}\n");assert.throws(()=>new FileLedger(path));
+  writeFileSync(path,Buffer.concat([Buffer.from(a,"ascii"),Buffer.from([255])]));assert.throws(()=>new FileLedger(path));
+  assert.equal(readFileSync(path).at(-1),255,"corrupt tail never truncated as valid torn write");
   writeFileSync(path,a);const ledger=new FileLedger(path);
   try{appendFileSync(path,"x");assert.throws(()=>ledger.transfer(second),/external journal change/);assert.throws(()=>ledger.balances(),/poisoned/)}
   finally{ledger.close()}

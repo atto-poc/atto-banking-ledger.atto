@@ -48,3 +48,14 @@ for(const bytes of [base+rewritten,lateFill,wrongOrder]){
 }
 check(recoverLedger(base+second).balances[0]===70,"valid immutable history");
 console.log("PASS immutable ledger frames",historyRejected);
+
+let malformed=0;
+for(let i=0;i<4;i++){
+  const request=[7,0,1,1];delete request[i];
+  const result=prepareTransfer("",request);
+  check(result.status===-1&&result.frame===null,"sparse request denied");malformed++;
+}
+for(const request of [[1,0,1,NaN],[1,0,1,Infinity],[1,0,1,0],[1,0,1,1.5],[1,0,1,121],[1,0,1,"1"],[1,0,0,1]]){
+  const result=prepareTransfer("",request);check(result.status===-1&&result.frame===null,"invalid request denied");malformed++;
+}
+console.log("PASS dense transfer admission",malformed);

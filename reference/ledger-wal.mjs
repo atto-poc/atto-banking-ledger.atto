@@ -3,7 +3,7 @@
 import {encode,recover} from "./vendor/wal.mjs";
 const MAX_RECORDS=128,MAX_LOG=MAX_RECORDS*4097;
 function validRequest(r){
-  return Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&
+  return Array.isArray(r)&&r.length===4&&[0,1,2,3].every(i=>Object.hasOwn(r,i)&&Number.isSafeInteger(r[i]))&&
     r[0]>0&&r[1]>=0&&r[1]<3&&r[2]>=0&&r[2]<3&&r[1]!==r[2]&&r[3]>0&&r[3]<=120;
 }
 function keys(seq){return ["id","from","to","amount"].map(k=>"t"+seq+"_"+k)}

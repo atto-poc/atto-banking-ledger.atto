@@ -59,3 +59,11 @@ for(const request of [[1,0,1,NaN],[1,0,1,Infinity],[1,0,1,0],[1,0,1,1.5],[1,0,1,
   const result=prepareTransfer("",request);check(result.status===-1&&result.frame===null,"invalid request denied");malformed++;
 }
 console.log("PASS dense transfer admission",malformed);
+
+let calls=0;
+const accessor=[1,0,1,1];Object.defineProperty(accessor,"3",{get(){calls++;return 1}});
+check(prepareTransfer("",accessor).status===-1&&calls===0,"accessor never executes");
+const inherited=Object.create(Array.prototype);Object.setPrototypeOf(accessor,inherited);
+check(prepareTransfer("",accessor).status===-1&&calls===0,"nonordinary array denied");
+for(const tail of ["\u0080","\u00ff","\u0100"]){let denied=false;try{recoverLedger(tail)}catch{denied=true}check(denied,"nonASCII journal tail")}
+console.log("PASS ledger codec parity and data-only transfer admission");

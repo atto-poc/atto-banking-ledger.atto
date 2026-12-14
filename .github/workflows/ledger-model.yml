@@ -13,3 +13,4 @@ jobs:
           set -euo pipefail
           node formal/ledger-safety.mjs
           node formal/crash-atomic-actor.mjs
+          node reference/test-ledger-wal.mjs

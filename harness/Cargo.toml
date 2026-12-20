@@ -1,0 +1,10 @@
+[package]
+name = "atto-banking-ledger-harness"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency verification harness for atto-banking-ledger: manifest validation, node models, the z3 transfer proof, and the pinned Java guest."
+publish = false
+
+[lib]
+name = "harness"
+path = "src/lib.rs"

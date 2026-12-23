@@ -1,0 +1,98 @@
+// Scenario: idempotent replay against the reference model.
+//
+// Replays one fixed, deterministic transfer script into two independent
+// ledgers and asserts that both the committed journal and the final
+// balances agree. This is the guest-side counterpart to the
+// crash-atomic-actor recovery model in formal/: after a replay, an exact
+// retry of a committed transfer must be a no-op (status 0) and a conflicting
+// reuse of the same id must be rejected (status -1).
+
+define class ReplayLedger as
+  let mut Array<int> balances = [100, 20, 0];
+  let mut Array<int> ids = new Array<int>();
+  let mut Array<int> froms = new Array<int>();
+  let mut Array<int> tos = new Array<int>();
+  let mut Array<int> amounts = new Array<int>();
+
+  pub transfer(mut self ReplayLedger)(int id, int fromAccount, int toAccount, int amount): int {
+    if id <= 0 || amount <= 0 || fromAccount == toAccount; do
+      return -1;
+    fi
+    if fromAccount < 0 || toAccount < 0 || fromAccount >= self.balances.size || toAccount >= self.balances.size; do
+      return -1;
+    fi
+    let int slot = 0;
+    while slot < self.ids.size; do
+      if self.ids.get(slot) == id; do
+        if self.froms.get(slot) == fromAccount && self.tos.get(slot) == toAccount && self.amounts.get(slot) == amount; do
+          return 0;
+        fi
+        return -1;
+      fi
+      slot = slot + 1;
+    done
+    val debit = self.balances.get(fromAccount);
+    if debit < amount; do
+      return -1;
+    fi
+    val credit = self.balances.get(toAccount) + amount;
+    self.balances.set(fromAccount, debit - amount);
+    self.balances.set(toAccount, credit);
+    self.ids.add(id);
+    self.froms.add(fromAccount);
+    self.tos.add(toAccount);
+    self.amounts.add(amount);
+    return 1;
+  }
+
+  pub fnc balance(int account): int {
+    return self.balances.get(account);
+  }
+
+  pub fnc journal(): int {
+    return self.ids.size;
+  }
+end
+
+fnc expect(int actual, int expected, String label): void {
+  if actual != expected; do
+    rt fail(label);
+  fi
+}
+
+fnc verify(): void {
+  let mut ReplayLedger first = new ReplayLedger();
+  let mut ReplayLedger second = new ReplayLedger();
+
+  // Script on the first ledger.
+  expect(first.transfer(7, 0, 1, 30), 1, "first apply");
+  expect(first.transfer(7, 0, 1, 30), 0, "exact retry is a no-op");
+  expect(first.transfer(7, 0, 1, 29), -1, "conflicting retry is rejected");
+  expect(first.transfer(8, 1, 2, 500), -1, "insufficient balance");
+  expect(first.transfer(8, 1, 2, 15), 1, "id reused after rejection commits");
+
+  // The same script on the second ledger.
+  expect(second.transfer(7, 0, 1, 30), 1, "first apply (replay)");
+  expect(second.transfer(7, 0, 1, 30), 0, "exact retry is a no-op (replay)");
+  expect(second.transfer(7, 0, 1, 29), -1, "conflicting retry is rejected (replay)");
+  expect(second.transfer(8, 1, 2, 500), -1, "insufficient balance (replay)");
+  expect(second.transfer(8, 1, 2, 15), 1, "id reused after rejection commits (replay)");
+
+  // Replay determinism: identical histories, identical journals and balances.
+  expect(first.journal(), second.journal(), "journal length parity");
+  expect(first.balance(0), second.balance(0), "account 0 parity");
+  expect(first.balance(1), second.balance(1), "account 1 parity");
+  expect(first.balance(2), second.balance(2), "account 2 parity");
+
+  // The reference outcome for the scripted history.
+  expect(first.journal(), 2, "two committed transfers");
+  expect(first.balance(0), 70, "account 0 debited");
+  expect(first.balance(1), 35, "account 1 credited");
+  expect(first.balance(2), 15, "account 2 credited");
+  expect(first.balance(0) + first.balance(1) + first.balance(2), 120, "conservation");
+}
+
+pub fnc main(): void {
+  verify();
+  stdio.stdout.println("PASS idempotent-replay");
+}
